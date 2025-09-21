@@ -1,0 +1,205 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+const YellowFlowersForFriends = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isPlaying, setIsPlaying] = useState(true);
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const resizeCanvas = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const flowers: Array<{
+      x: number;
+      y: number;
+      size: number;
+      petals: number;
+      angle: number;
+      speed: number;
+      rotation: number;
+    }> = [];
+
+    for (let i = 0; i < 15; i++) {
+      flowers.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: 20 + Math.random() * 30,
+        petals: 5 + Math.floor(Math.random() * 3),
+        angle: Math.random() * Math.PI * 2,
+        speed: 0.2 + Math.random() * 0.3,
+        rotation: Math.random() * Math.PI * 2,
+      });
+    }
+
+    const particles: Array<{
+      x: number;
+      y: number;
+      size: number;
+      speedX: number;
+      speedY: number;
+      life: number;
+      maxLife: number;
+    }> = [];
+
+    const createParticles = (x: number, y: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x,
+          y,
+          size: 1 + Math.random() * 3,
+          speedX: (Math.random() - 0.5) * 2,
+          speedY: (Math.random() - 0.5) * 2,
+          life: 0,
+          maxLife: 30 + Math.random() * 50,
+        });
+      }
+    };
+
+    const drawFlower = (flower: typeof flowers[0], time: number) => {
+      if (!ctx) return;
+
+      const centerX = flower.x;
+      const centerY = flower.y;
+      const petalLength = flower.size;
+
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, flower.size / 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFD700';
+      ctx.fill();
+
+      for (let i = 0; i < flower.petals; i++) {
+        const angle =
+          (i * (Math.PI * 2)) / flower.petals +
+          flower.rotation +
+          Math.sin(time * 0.002) * 0.2;
+        const petalX = centerX + Math.cos(angle) * petalLength;
+        const petalY = centerY + Math.sin(angle) * petalLength;
+
+        const cp1x = centerX + Math.cos(angle) * petalLength * 0.5;
+        const cp1y = centerY + Math.sin(angle) * petalLength * 0.5;
+        const cp2x = petalX - Math.sin(angle) * petalLength * 0.3;
+        const cp2y = petalY + Math.cos(angle) * petalLength * 0.3;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, petalX, petalY);
+        ctx.bezierCurveTo(
+          cp2x + Math.sin(angle) * petalLength * 0.6,
+          cp2y - Math.cos(angle) * petalLength * 0.6,
+          cp1x + Math.sin(angle) * petalLength * 0.6,
+          cp1y - Math.cos(angle) * petalLength * 0.6,
+          centerX,
+          centerY
+        );
+
+        ctx.fillStyle = '#FFEB3B';
+        ctx.fill();
+
+        ctx.strokeStyle = '#FFC107';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    };
+
+    let animationId: number;
+    let startTime: number | null = null;
+
+    const animate = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+
+      if (!isPlaying) return;
+
+      // Fondo con degradado lila-rosado
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#d8bfd8'); // Thistle (lila claro)
+      gradient.addColorStop(1, '#ffc0cb'); // Pink (rosado)
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      flowers.forEach((flower) => {
+        flower.x += Math.cos(flower.angle) * flower.speed;
+        flower.y += Math.sin(flower.angle) * flower.speed;
+        flower.rotation += 0.01;
+
+        if (flower.x < 0 || flower.x > canvas.width)
+          flower.angle = Math.PI - flower.angle;
+        if (flower.y < 0 || flower.y > canvas.height)
+          flower.angle = -flower.angle;
+
+        if (Math.random() < 0.02) {
+          createParticles(flower.x, flower.y, 3);
+        }
+
+        drawFlower(flower, elapsed);
+      });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.x += particle.speedX;
+        particle.y += particle.speedY;
+        particle.life++;
+
+        const alpha = 1 - particle.life / particle.maxLife;
+
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 235, 59, ${alpha})`;
+        ctx.fill();
+
+        if (particle.life > particle.maxLife) {
+          particles.splice(i, 1);
+        }
+      }
+
+      animationId = requestAnimationFrame(animate);
+    };
+
+    animationId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationId);
+      window.removeEventListener('resize', resizeCanvas);
+    };
+  }, [isPlaying]);
+
+  const restartAnimation = () => {
+    setIsPlaying(false);
+    setTimeout(() => setIsPlaying(true), 100);
+  };
+
+  return (
+    <div className="relative w-full h-screen overflow-hidden">
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center z-10 px-4 text-center">
+        <h1 className="text-4xl md:text-6xl font-bold text-purple-900 mb-4 animate-pulse">
+          Para mis Guizas
+        </h1>
+        <p className="text-xl md:text-2xl text-purple-800 mb-8 max-w-2xl">
+          Aunque no pueda darles flores en persona, les envío estas flores amarillas llenas de cariño y amistad.
+        </p>
+        <p className="text-lg text-purple-700 italic">Con mucho cariño, su cuevita</p>
+      </div>
+
+      <button
+        onClick={restartAnimation}
+        className="absolute bottom-8 right-8 bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-full shadow-lg transition-colors z-20"
+      >
+        Reiniciar Animación
+      </button>
+    </div>
+  );
+};
+
+export default YellowFlowersForFriends;
